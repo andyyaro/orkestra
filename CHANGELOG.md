@@ -44,6 +44,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   notices) was mistaken for a resolved path and a correct gate was reported
   UNBOUND. That blocked runs, which is the failure mode that gets a checker
   switched off. The probe now marks its own answer and ignores the noise.
+- On Windows every agent crashed before doing anything, the demo's fake
+  agents included. The subprocess allowlist dropped `SYSTEMROOT`, without
+  which Winsock cannot initialise, so a Python child died importing
+  `asyncio` with WinError 10106; vendor CLIs also lost `USERPROFILE` and
+  `APPDATA`, where they keep their sign-in, and `orkestra doctor` reported
+  that as "auth needed". On Windows only, the allowlist now also passes the
+  variables a process needs to start and find the user's profile (paths and
+  names, no credentials), matched case-insensitively as Windows does.
 
 ### Fixed
 - The binding proof now reaches the verification record. The canary and the

@@ -37,6 +37,30 @@ _ENV_ALLOWLIST = (
     "CI",
 )
 
+#: What a process on Windows needs to start at all and to find the user's
+#: profile: the counterparts of HOME, TMPDIR and USER above. Without
+#: SYSTEMROOT, Winsock cannot initialise, so any Python child that imports
+#: asyncio or socket dies with WinError 10106; vendor CLIs keep their
+#: sign-in under USERPROFILE and APPDATA. Paths and names only, no secrets.
+_WINDOWS_ENV_ALLOWLIST = (
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "USERNAME",
+)
+
+_ON_WINDOWS = os.name == "nt"
+
 
 #: Characters that mean the string relies on a shell (pipes, globs,
 #: substitution) or is prose (parentheses) - either way, not a gate.
@@ -85,7 +109,12 @@ def gate_command_problem(command: str, *, strict: bool = True) -> str | None:
 
 def subprocess_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """Allowlisted environment for verification/agent subprocesses (threat T3)."""
-    env = {k: v for k, v in os.environ.items() if k in _ENV_ALLOWLIST}
+    if _ON_WINDOWS:
+        # Windows variable names are case-insensitive ("Path", "SystemRoot").
+        allowed = {name.upper() for name in (*_ENV_ALLOWLIST, *_WINDOWS_ENV_ALLOWLIST)}
+        env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
+    else:
+        env = {k: v for k, v in os.environ.items() if k in _ENV_ALLOWLIST}
     if extra:
         env.update(extra)
     return env
