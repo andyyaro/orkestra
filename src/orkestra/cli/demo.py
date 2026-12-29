@@ -10,11 +10,13 @@ and the final report. No agent CLIs, no credentials, no tokens spent.
 from __future__ import annotations
 
 import asyncio
+import shlex
 import sys
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import tomlkit
 from rich.console import Console
 
 from orkestra.cli.text import clip
@@ -44,7 +46,7 @@ agent = "ada"
 max_concurrency = 2
 
 [verify]
-commands = ["{python} check_demo.py"]
+commands = [{gate}]
 
 [probes]
 mode = "off"
@@ -76,6 +78,20 @@ print("checked " + ", ".join(p.name for p in sources))
 _SPEC = "# Demo\nScripted showcase project (fake agents, no quota).\n"
 
 
+def _demo_config(python: str) -> str:
+    """The demo's config, with a gate that runs under this interpreter.
+
+    The path is parsed twice before anything runs it: as TOML, then by
+    shlex. Pasted in raw, a Windows path is read as TOML escapes and the
+    config does not load, and a path with a space in it, on any system,
+    reaches the gate cut in half. Each parser gets its own quoting. Slashes
+    are normalised because the binding probe and the verification record
+    read argv[0] as a POSIX path.
+    """
+    gate = shlex.join([Path(python).as_posix(), "check_demo.py"])
+    return _CONFIG.format(gate=tomlkit.string(gate).as_string())
+
+
 def _narrate(text: str) -> None:
     console.print(f"\n[bold cyan]▸ {text}[/bold cyan]")
 
@@ -92,7 +108,7 @@ async def _run_demo(root: Path) -> bool:
     (root / "SPEC.md").write_text(_SPEC)
     (root / ".orkestra").mkdir()
     (root / "check_demo.py").write_text(_CHECK)
-    (root / ".orkestra" / "config.toml").write_text(_CONFIG.format(python=sys.executable))
+    (root / ".orkestra" / "config.toml").write_text(_demo_config(sys.executable), encoding="utf-8")
     await repo.add_all_and_commit("demo project")
 
     application: App = build_app(root, offline=True)

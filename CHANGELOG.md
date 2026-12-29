@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that as "auth needed". On Windows only, the allowlist now also passes the
   variables a process needs to start and find the user's profile (paths and
   names, no credentials), matched case-insensitively as Windows does.
+- `orkestra demo` pasted the interpreter's path into its config raw. A Windows
+  path was read as TOML escapes, so the config did not load; and on any
+  system, a virtualenv under a folder with a space in its name produced a
+  gate for a program that does not exist. The path is now quoted for both
+  parsers. 0.5.5 is not affected: its demo had no gate.
 
 ### Fixed
 - The binding proof now reaches the verification record. The canary and the
